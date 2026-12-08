@@ -63,6 +63,9 @@ jobs:
           alembic upgrade head
           alembic check
 
+      - name: Create isolated test database
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE DATABASE enterprise_ai_test;"
+
       - name: Run Pytest Suite
         working-directory: ./backend
         env:

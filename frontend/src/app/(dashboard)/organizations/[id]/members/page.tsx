@@ -128,6 +128,7 @@ export default function MembersPage({ params }: { params: Promise<{ id: string }
                 className="mt-2 block w-full rounded-md border-0 py-1.5 pl-3 pr-10 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 sm:text-sm sm:leading-6"
               >
                 <option value="MEMBER">Member</option>
+                <option value="VIEWER">Viewer</option>
                 <option value="MANAGER">Manager</option>
                 <option value="ADMIN">Admin</option>
               </select>

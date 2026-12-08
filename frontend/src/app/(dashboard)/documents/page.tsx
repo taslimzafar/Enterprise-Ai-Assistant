@@ -88,7 +88,6 @@ export default function DocumentsPage() {
     if (!orgId) return;
     try {
       const res = await api.get(`/organizations/${orgId}/members`);
-      const { user } = useAuth as any;
       // Get current user from auth context indirectly via /auth/me
       const meRes = await api.get("/auth/me");
       const currentUserId = meRes.data.id;
