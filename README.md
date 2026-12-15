@@ -1,255 +1,168 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/cover.svg" width="100%" alt="Enterprise AI Assistant — a knowledge workspace built with Next.js, FastAPI and LangGraph" />
+</p>
 
-# 🤖 Enterprise AI Assistant
+<p align="center">
+  <a href="#quickstart"><strong>Quickstart</strong></a> &nbsp; · &nbsp;
+  <a href="#architecture"><strong>Architecture</strong></a> &nbsp; · &nbsp;
+  <a href="#workspace"><strong>Workspace</strong></a> &nbsp; · &nbsp;
+  <a href="#configuration"><strong>Configuration</strong></a> &nbsp; · &nbsp;
+  <a href="#tests"><strong>Tests</strong></a>
+</p>
 
-**Production-grade, secure, multi-tenant Autonomous AI platform powered by LangGraph, Enterprise RAG, and Human-in-the-Loop Orchestration.**
+**Enterprise AI Assistant** helps teams find answers in their documents, check the source of a claim and review actions before they run. Start with local search on your laptop or connect a model provider for generated answers.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.3.4-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15%20%2B%20pgvector-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
-[![LangGraph](https://img.shields.io/badge/LangGraph-Agentic%20AI-orange?style=for-the-badge)](https://www.langchain.com/langgraph)
-[![Redis](https://img.shields.io/badge/Redis-7%20Alpine-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
-[![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-180%20Passed%20(100%25)-success?style=for-the-badge&logo=pytest&logoColor=white)](backend/tests/)
+## Architecture
 
-[Live Local App](http://localhost:3000) • [Swagger API Docs](http://localhost:8000/docs) • [Architecture](#-system-architecture) • [Features](#-core-features) • [Quickstart](#-quickstart-guide) • [Docker](#-docker-deployment)
+<img src="docs/assets/architecture.svg" width="100%" alt="Next.js chat connects to FastAPI, which checks access and streams responses. LangGraph routes questions to tools and retrieval. Data lives in SQLite locally or PostgreSQL with pgvector." />
 
-</div>
+When you ask a question, **FastAPI** checks your membership in the selected organization. **LangGraph** routes the request to document search, a tool or a conversational response. The chat streams progress and citations through server-sent events.
 
----
+| | Local search | Provider-backed assistant |
+| --- | --- | --- |
+| **Answers** | Matching passages with source references | Generated answers grounded in retrieved passages |
+| **Retrieval** | Keyword matches and hashed text vectors | PostgreSQL full-text search and pgvector similarity, combined with reciprocal rank fusion |
+| **Setup** | SQLite and local files, no API key | PostgreSQL with pgvector and a configured OpenAI or Gemini account |
 
-## 🌟 Overview
+## Quickstart
 
-**Enterprise AI Assistant** is an end-to-end, enterprise-ready artificial intelligence platform designed to securely connect corporate knowledge bases with cutting-edge LLMs (Gemini / OpenAI). It features stateful agent workflows via **LangGraph**, robust **Human-in-the-Loop (HITL)** governance, strict multi-tenant isolation, and a comprehensive AI observability suite.
+Install **Python 3.11** and **Node.js 22** with npm. Run these commands from the folder where you keep your projects.
 
----
-
-## 🏛️ System Architecture
-
-```
-                                  ┌─────────────────────────────────────────┐
-                                  │       Next.js 16 Client (App Router)    │
-                                  │   TailwindCSS • Lucide • SSE Stream     │
-                                  └────────────────────┬────────────────────┘
-                                                       │ HTTPS / SSE
-                                                       ▼
-                                  ┌─────────────────────────────────────────┐
-                                  │           FastAPI Gateway               │
-                                  │     Uvicorn • Python 3.11 • JWT RBAC    │
-                                  └───────┬─────────────────────────┬───────┘
-                                          │                         │
-                   ┌──────────────────────┴──────┐           ┌──────┴──────────────────────┐
-                   │    PostgreSQL 15 + pgvector │           │       Redis 7 (Alpine)      │
-                   │    HNSW Cosine Vector Index │           │   Sliding-Window Limiter    │
-                   │    Row-Level Tenant Isolation│           │   In-Memory Fallback Guard │
-                   └──────────────┬──────────────┘           └─────────────────────────────┘
-                                  │
-         ┌────────────────────────┴────────────────────────┬────────────────────────┐
-         │                                                 │                        │
-         ▼                                                 ▼                        ▼
-┌──────────────────┐                             ┌──────────────────┐     ┌──────────────────┐
-│  Enterprise RAG  │                             │ LangGraph Agent  │     │ Workflow Engine  │
-│ Hybrid Retrieval │                             │ Intent Routing   │     │ Multi-Step DAG   │
-│ Reciprocal Rank  │                             │ Controlled Tools │     │ State Machine    │
-│ Fusion (RRF)     │                             │ HITL Pause/Resume│     │ Step Approvals   │
-└──────────────────┘                             └──────────────────┘     └──────────────────┘
-```
-
----
-
-## ✨ Core Features
-
-### 1. 💬 Real-Time Streaming Assistant
-- **Server-Sent Events (SSE)**: Ultra-low latency token-by-token streaming response delivery.
-- **LangGraph Orchestration**: Automatic intent classification routing between direct conversation, hybrid knowledge retrieval, and controlled tool execution.
-- **Grounded Responses**: Citations and source references attached directly to retrieved facts.
-
-### 2. 📚 Enterprise Knowledge & Hybrid RAG
-- **Multi-Format Ingestion**: Ingest and process `.pdf`, `.docx`, and `.txt` documents.
-- **pgvector HNSW Indexing**: High-dimensional vector embeddings with cosine similarity distance search.
-- **Hybrid Fusion (RRF)**: Merges dense vector semantic search with full-text keyword ranking to avoid hallucinations.
-- **Tenant Scoping**: All document chunks and embeddings are hard-isolated by `organization_id`.
-
-### 3. 🛠️ Controlled Safe Tools & Registry
-- **Type-Safe Validation**: Pydantic v2 input/output schema enforcement.
-- **Built-in Safe Tools**:
-  - `calculator`: AST-evaluated mathematical calculation with zero `eval()` vulnerabilities.
-  - `knowledge_search`: Internal organizational RAG knowledge querying.
-  - `organization_stats`: Aggregated metrics with tenant scoping.
-  - `create_demo_note`: Demonstrates Human-in-the-Loop sensitive action interception.
-- **Role-Based Access Control**: Each tool declares minimum permitted roles (`VIEWER`, `MEMBER`, `MANAGER`, `ADMIN`, `OWNER`).
-
-### 4. 🛡️ Human-in-the-Loop (HITL) Approval Engine
-- **Segregation of Duties**: Requesters cannot self-approve sensitive operations.
-- **State Machine**: Reversible pause/resume execution lifecycle (`PENDING` → `APPROVED` / `REJECTED` / `EXPIRED`).
-- **Audit Logging**: Comprehensive structured audit log capturing all approval decisions.
-
-### 5. ⚡ Stateful Workflow Engine
-- **DAG Execution**: Define multi-step workflows combining tools, RAG queries, and LLM steps.
-- **Conditional Branching & Safe Expressions**: Branch on upstream step results using sandboxed condition evaluators.
-- **Graceful Pausing**: Steps tagged with `requires_approval=True` automatically pause execution until approved.
-
-### 6. 📊 AI Evaluation & Observability Suite
-- **Benchmarking Engine**: Automatic evaluation of precision, recall, F1 score, context groundedness, and citation attribution.
-- **Trace & Latency Metrics**: Real-time p50, p95, and p99 latency tracking, token usage estimation, and categorized error tracking.
-- **Data Redaction**: Automatic masking of passwords, Bearer tokens, and sensitive API secrets from telemetry.
-
----
-
-## 🖥️ UI Tour & Application Routes
-
-| Route | View | Description |
-|---|---|---|
-| `/assistant` | **AI Assistant** | Real-time streaming conversation, citation preview, and tool execution feedback. |
-| `/documents` | **Document Center** | Upload corporate policies, monitor extraction/chunking status, and inspect indexed documents. |
-| `/workflows` | **Workflows** | Interactive workflow builder, execution tracker, step inspection, and runtime logs. |
-| `/approvals` | **HITL Approvals** | Dedicated governance queue for administrators to inspect, approve, or reject pending agent actions. |
-| `/observability` | **Observability** | Live operational metrics dashboard: request rates, error distributions, token consumption, and latencies. |
-| `/evaluations` | **Evaluations** | Benchmark runs and accuracy scoreboards for RAG and agent responses. |
-| `/members` | **Organization** | Role management (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`) and team invitations. |
-| `/login` / `/register` | **Authentication** | Secure JWT-based user onboarding with automated organization bootstrapping. |
-
----
-
-## 🚀 Quickstart Guide
-
-### Prerequisites
-- **Python 3.11+**
-- **Node.js 20+** & **npm**
-- **PostgreSQL 15+** with `pgvector` extension
-- **Redis 7+** (Optional: falls back to in-memory limiter)
-
----
-
-### Method A: Docker Compose (Recommended for Production)
-
-Run the complete production-configured stack with a single command:
-
-```bash
-# 1. Clone the repository
+```sh
 git clone https://github.com/taslimzafar/Enterprise-Ai-Assistant.git
 cd Enterprise-Ai-Assistant
-
-# 2. Configure environment
-cp .env.example .env
-
-# 3. Launch with Docker Compose
-docker-compose -f docker-compose.prod.yml up -d --build
 ```
 
-Access the services:
-- **Frontend App**: [http://localhost:3000](http://localhost:3000)
-- **FastAPI Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Health Check**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+**Windows · PowerShell**
 
----
+```powershell
+py -3.11 -m venv backend\venv
+.\backend\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm ci --prefix frontend
+& ".\Start Local.cmd"
+```
 
-### Method B: Local Development Setup
+After setup, double-click [Start Local.cmd](Start%20Local.cmd) in the project folder to relaunch both services.
 
-#### 1. Backend Setup
+<details>
+<summary><strong>macOS and Linux</strong></summary>
 
-```bash
+```sh
+python3.11 -m venv backend/venv
+backend/venv/bin/python -m pip install -r backend/requirements.txt
+npm ci --prefix frontend
+backend/venv/bin/python start_local.py
+```
+
+</details>
+
+The [local launcher](start_local.py) opens the [workspace](http://127.0.0.1:3000) when both services are ready. It stores data in `backend/workspace.db` and uploads in `backend/storage/local/`. Press **Ctrl+C** in the launcher window to stop the services.
+
+### Try a question
+
+1. Create an account. In **Documents**, upload a file named `policy.txt` containing the sentence “Employees receive 27 days of annual leave.”
+2. Once the file is processed, open **AI Assistant** and ask **How many days of annual leave do employees receive?**
+3. In local mode, look for the passage below. Open its source to check it against the uploaded file.
+
+> Employees receive 27 days of annual leave. [Doc 1]
+
+Try `Calculate 25 * 4` in the same chat to see the calculator handle a request that needs no document.
+
+## Workspace
+
+| Area | What you can do |
+| --- | --- |
+| [Documents](backend/app/services/document_processor.py) | Upload PDF, DOCX or TXT files. Track extraction, chunking and indexing. The default limit is 50 MB per file. |
+| [AI Assistant](backend/app/services/chat/) | Revisit conversations, inspect citations and follow tool calls as they run. |
+| [Workflows](backend/app/services/workflow/) | Combine searches, tool calls and model steps. Branch on earlier results or pause for review. |
+| [Approvals](backend/app/services/approval/) | Review a pending action as a manager, admin or owner. A second person must review the request. |
+| [Organizations and members](backend/app/api/routes/organizations.py) | Switch workspaces and manage access through owner, admin, manager, member and viewer roles. |
+| [Evaluations](backend/app/services/evaluation/) and [observability](backend/app/services/observability/) | Compare retrieval results against a dataset and inspect request traces, latency and errors. |
+
+**Try an approval** with two accounts in the same organization. Enter `Create a note Travel: Keep receipts for reimbursement.` in the chat. A different authorized reviewer can open **Approvals** to approve or reject the demo action.
+
+## Configuration
+
+The local launcher uses offline search. To generate answers with a cloud model, use the separate backend and frontend setup below. Review what your provider will receive before uploading confidential files.
+
+<details>
+<summary><strong>PostgreSQL and a model provider</strong></summary>
+
+Start with the dependencies from [Quickstart](#quickstart). From the repository root, run `docker compose up -d postgres` to start the database in [docker-compose.yml](docker-compose.yml). You can also supply your own PostgreSQL instance with pgvector.
+
+Create `backend/.env` from [backend/.env.example](backend/.env.example). Check the [settings](backend/app/core/config.py) against your environment.
+
+| Setting | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Async SQLAlchemy URL starting with `postgresql+asyncpg://`. |
+| `JWT_SECRET` | A private, randomly generated signing secret. Keep the environment file out of Git. |
+| `LLM_PROVIDER`, `LLM_MODEL` | Choose `openai` or `gemini` and a chat model available to your account. |
+| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | Choose the embedding provider. The OpenAI adapter defaults to `text-embedding-3-small`. For Gemini, select a compatible embedding model. |
+| `VECTOR_DIMENSION` | Keep the value at `768` to match the [database migration](backend/migrations/versions/b5b7dbfab810_phase_6_pgvector_embeddings.py). |
+| `OPENAI_API_KEY`, `GEMINI_API_KEY` | Set the key for each provider you use. |
+| `BACKEND_CORS_ORIGINS` | JSON list of allowed frontend origins. |
+| `STORAGE_BACKEND` | Use `local` for files on disk or configure the [S3 adapter](backend/app/services/storage/s3.py) for object storage. |
+
+Activate the backend virtual environment. On Windows, run `.\backend\venv\Scripts\Activate.ps1`. On macOS or Linux, run `source backend/venv/bin/activate`.
+
+```sh
 cd backend
-
-# Create and activate virtual environment
-python -m venv venv
-# On Windows:
-.\venv\Scripts\activate
-# On Linux/macOS:
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run database migrations
-alembic upgrade head
-
-# Start FastAPI development server
-uvicorn app.main:app --reload --port 8000
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-#### 2. Frontend Setup
+In a second terminal at the repository root, run `npm run dev --prefix frontend`. The frontend reads `NEXT_PUBLIC_API_URL` and defaults to `http://127.0.0.1:8000/api/v1`.
 
-```bash
-cd frontend
+The PostgreSQL workspace has its own accounts and documents. Upload files again to index them with the selected embedding provider.
 
-# Install dependencies
-npm install
+</details>
 
-# Start Next.js development server
-npm run dev
+<details>
+<summary><strong>Docker Compose with all four services</strong></summary>
+
+Copy [.env.example](.env.example) to `.env` at the repository root. Set the database credentials, a unique `JWT_SECRET` and provider keys. Review [docker-compose.prod.yml](docker-compose.prod.yml) before starting. The backend service forwards `LLM_PROVIDER` and the API keys. Add `LLM_MODEL`, `EMBEDDING_PROVIDER` and `EMBEDDING_MODEL` to its environment if you need to override the application defaults.
+
+```sh
+docker compose -f docker-compose.prod.yml up -d postgres redis
+docker compose -f docker-compose.prod.yml run --rm --build backend alembic upgrade head
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+The stack runs PostgreSQL, Redis, FastAPI and Next.js. Configure the public API endpoint, allowed origins, TLS and secret management for your deployment.
 
----
+</details>
 
-## ⚙️ Environment Configuration
+**Running locally** &nbsp; [Web app](http://127.0.0.1:3000) · [API explorer](http://127.0.0.1:8000/api/v1/docs) · [Health](http://127.0.0.1:8000/api/v1/health) · [Database readiness](http://127.0.0.1:8000/api/v1/ready)
 
-Refer to [`.env.example`](.env.example) for a complete template.
+## Tests
 
-| Variable | Description | Default / Example |
-|---|---|---|
-| `DATABASE_URL` | Async PostgreSQL connection string | `postgresql+asyncpg://postgres:postgres@localhost:5432/enterprise_ai` |
-| `REDIS_URL` | Redis cache and rate limiting URL | `redis://localhost:6379/0` |
-| `REDIS_ENABLED` | Toggle Redis integration (`true`/`false`) | `true` |
-| `SECRET_KEY` | 64+ char cryptographic key for JWT tokens | `openssl rand -hex 32` |
-| `BACKEND_CORS_ORIGINS` | Permitted frontend origins | `["http://localhost:3000"]` |
-| `STORAGE_BACKEND` | Storage provider (`local` or `s3`) | `local` |
-| `S3_BUCKET_NAME` | S3 / MinIO storage bucket name | `enterprise-ai-documents` |
-| `GEMINI_API_KEY` | Google Gemini API Key | `AIzaSy...` |
-| `OPENAI_API_KEY` | OpenAI API Key (Optional) | `sk-...` |
-| `OBSERVABILITY_ENABLED` | Enable telemetry & request tracing | `true` |
+Run the [backend suite](backend/tests/) in a separate shell with the virtual environment active. The SQLite fixture creates a temporary database. The PostgreSQL fixture resets the tables in `enterprise_ai_test`, so reserve that database for tests.
 
----
-
-## 🧪 Testing & Verification
-
-The repository includes a comprehensive 180-test automated suite covering all application layers:
-
-```bash
-# Run complete test suite (180 tests)
+```sh
 cd backend
-python -m pytest -v
-
-# Run production smoke test suite (12 operational subsystems)
-python -m pytest tests/test_smoke.py -v
-
-# Verify Alembic database migrations
-alembic check
-
-# Build Next.js frontend
-cd ../frontend
-npm run build
+python -m pip install pytest-asyncio
 ```
 
-### Smoke Test Verification Coverage
-- [x] Liveness (`/health`) & Readiness (`/ready`)
-- [x] User Registration & JWT Authentication
-- [x] Multi-Tenant Organization Isolation
-- [x] RBAC Permissions Enforcement
-- [x] Document Ingestion, Magic Bytes Inspection & Storage
-- [x] Hybrid Vector RAG Retrieval & Citations
-- [x] Streaming Conversation Initiation
-- [x] Controlled Tool Execution (Calculator)
-- [x] HITL Approval Creation & Segregation of Duties
-- [x] Workflow Engine Step Execution & Branching
-- [x] AI Observability & Evaluation Metrics
+In **PowerShell**
+
+```powershell
+$env:ENVIRONMENT = "test"
+$env:DATABASE_URL = "sqlite+aiosqlite:///./test.db"
+python -m pytest -q
+```
+
+In **Bash**
+
+```sh
+ENVIRONMENT=test DATABASE_URL=sqlite+aiosqlite:///./test.db python -m pytest -q
+```
+
+For a faster check, pass `tests/test_smoke.py` to pytest. Run `npm run build --prefix frontend` from the repository root to check the frontend production build.
+
+[View the CI workflow](.github/workflows/ci.yml) · [See recent runs](https://github.com/taslimzafar/Enterprise-Ai-Assistant/actions/workflows/ci.yml)
 
 ---
 
-## 🔒 Security & Hardening Highlights
-
-- **Non-Root Containers**: Both frontend and backend Dockerfiles execute as unprivileged users (`appuser:10001` / `nextjs:1001`).
-- **Security Headers**: HSTS, Content-Security-Policy (CSP), X-Frame-Options: `DENY`, X-Content-Type-Options: `nosniff`.
-- **Upload Hardening**: File magic-bytes signature verification, path traversal sanitation, and file size limits.
-- **Dynamic Rate Limiter**: Sliding-window rate limiting per tenant/user with zero-downtime memory fallback.
-- **Strict Tenant Isolation**: All database queries strictly join and filter on `organization_id`.
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+<p align="center">
+  Built by <a href="https://github.com/taslimzafar"><strong>MD Taslim</strong></a> &nbsp; · &nbsp; MIT License
+</p>
