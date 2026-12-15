@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(process.env.LOCAL_WORKSPACE === "1"
+    ? { distDir: ".next-local", devIndicators: false as const }
+    : { output: "standalone" as const }),
   async headers() {
     return [
       {

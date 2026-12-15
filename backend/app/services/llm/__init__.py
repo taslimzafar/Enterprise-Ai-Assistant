@@ -11,7 +11,10 @@ def get_llm_provider() -> LLMProvider:
     global _llm_provider_instance
     if _llm_provider_instance is None:
         provider_type = (settings.LLM_PROVIDER or "gemini").lower()
-        if provider_type == "gemini":
+        if provider_type == "local":
+            from app.services.local import LocalReader
+            _llm_provider_instance = LocalReader()
+        elif provider_type == "gemini":
             _llm_provider_instance = GeminiLLMProvider()
         elif provider_type == "openai":
             _llm_provider_instance = OpenAILLMProvider()

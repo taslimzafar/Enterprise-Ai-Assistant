@@ -32,3 +32,22 @@ button, a, input, select, textarea {
   color: #312e81;
   background: #e0e7ff;
 }
+
+.auth-art {
+  background: radial-gradient(ellipse at 92% 84%, #285575, transparent 46%),
+              radial-gradient(ellipse at 0 30%, #38387a, transparent 64%), #10162e;
+}
+.auth-art::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(#ffffff29 1px, transparent 1px) 0 0 / 22px 22px;
+  mask-image: linear-gradient(125deg, transparent 24%, black);
+}
+button:enabled, select { cursor: pointer; }
+:focus-visible { outline: 3px solid #818cf8; outline-offset: 3px; }
+@media (max-width: 1023px) {
+  main:has(.auth-art) { grid-template-rows: auto 1fr; }
+  input, textarea, select { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}

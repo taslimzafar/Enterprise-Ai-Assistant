@@ -22,6 +22,36 @@ class RetrievalResult:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+async def _local_search(db, org_id, limit, *, vector=None, query=None):
+    """Exact cosine or keyword scoring for small local SQLite workspaces."""
+    import re
+    import math
+    from sqlalchemy import select
+    from app.db.models import Document, DocumentChunk as Chunk
+
+    stmt = (select(Chunk, Document.original_filename)
+            .join(Document, Document.id == Chunk.document_id)
+            .where(Chunk.organization_id == org_id, Document.organization_id == org_id))
+    terms = set(re.findall(r"\w+", (query or "").casefold()))
+    target = vector
+    hits = []
+    for chunk, name in (await db.execute(stmt)).all():
+        if target is not None:
+            if chunk.embedding is None:
+                continue
+            denom = math.hypot(*target) * math.hypot(*chunk.embedding)
+            score = sum(x*y for x, y in zip(target, chunk.embedding)) / denom if denom else 0.0
+        else:
+            words = set(re.findall(r"\w+", chunk.content.casefold()))
+            score = len(terms & words) / max(len(terms), 1)
+            if not score:
+                continue
+        hits.append(RetrievalResult(chunk.document_id, chunk.id, chunk.content,
+            score, name, chunk.page_number, chunk.chunk_index,
+            {"source": "vector" if target is not None else "keyword"}))
+    return sorted(hits, key=lambda hit: hit.similarity_score, reverse=True)[:limit]
+
+
 class RetrievalService:
     """Service for semantic vector search, full-text keyword search, and hybrid fusion.
     
@@ -41,6 +71,8 @@ class RetrievalService:
         db: AsyncSession,
     ) -> list[RetrievalResult]:
         """Perform semantic similarity search using pgvector cosine distance <=>."""
+        if db.get_bind().dialect.name == "sqlite":
+            return await _local_search(db, organization_id, top_k, vector=query_vector)
         vector_str = f"[{','.join(str(x) for x in query_vector)}]"
         stmt = text("""
             SELECT 
@@ -87,6 +119,8 @@ class RetrievalService:
         db: AsyncSession,
     ) -> list[RetrievalResult]:
         """Perform PostgreSQL full-text keyword search using plainto_tsquery."""
+        if db.get_bind().dialect.name == "sqlite":
+            return await _local_search(db, organization_id, top_k, query=query_text)
         cleaned_query = query_text.strip()
         if not cleaned_query:
             return []

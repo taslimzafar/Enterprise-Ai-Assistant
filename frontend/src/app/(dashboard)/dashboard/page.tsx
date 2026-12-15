@@ -65,10 +65,10 @@ export default function DashboardPage() {
         <div className="absolute bottom-[-9rem] right-[22%] -z-10 h-64 w-64 rounded-full bg-cyan-400/20 blur-3xl" />
         <div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-end">
           <div className="max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-indigo-100"><Sparkles className="h-3.5 w-3.5" /> Enterprise knowledge, in one place</div>
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-indigo-100"><Sparkles className="h-3.5 w-3.5" /> {process.env.NEXT_PUBLIC_LOCAL_MODE === '1' ? 'Local workspace / Document search' : 'Knowledge workspace'}</div>
             <p className="text-sm text-slate-300">{activeOrganization?.name || "Your workspace"}</p>
             <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-[38px]">Good to see you, {(user?.full_name || user?.email || "there").split(" ")[0]}.</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">Find trusted answers in your company knowledge, keep work moving, and see how your workspace is being used.</p>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">Upload a document, ask a question and check the passages behind each answer.</p>
           </div>
           <Link href="/assistant" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-indigo-950 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-indigo-50 focus:outline-none focus:ring-4 focus:ring-white/25"><Bot className="h-4 w-4" /> Open assistant <ArrowRight className="h-4 w-4" /></Link>
         </div>
@@ -97,7 +97,7 @@ export default function DashboardPage() {
 
           <section className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm shadow-slate-900/[0.02] sm:p-7">
-              <div className="flex items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-600">Get more done</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-900">Your workspace tools</h2></div><Activity className="h-5 w-5 text-slate-300" /></div>
+              <div className="flex items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-600">Quick actions</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-900">Your workspace tools</h2></div><Activity className="h-5 w-5 text-slate-300" /></div>
               <div className="mt-5 divide-y divide-slate-100">
                 <Link href="/documents" className="group flex items-center gap-4 py-4 first:pt-0"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700"><FileText className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">Build your knowledge base</span><span className="mt-1 block text-xs text-slate-500">Add policies, guides, and reference files.</span></span><ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-600" /></Link>
                 <Link href="/workflows" className="group flex items-center gap-4 py-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><Workflow className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">Automate repeatable work</span><span className="mt-1 block text-xs text-slate-500">Create workflows with approvals and tools.</span></span><ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-600" /></Link>

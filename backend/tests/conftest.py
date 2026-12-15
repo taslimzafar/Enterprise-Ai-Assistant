@@ -12,7 +12,17 @@ import app.db.database as db_module
 from app.db.models import User, Organization, Membership, Document, DocumentChunk
 
 # Target test database in PostgreSQL (enterprise_ai_test) to protect production enterprise_ai data
-TEST_DB_URL = settings.DATABASE_URL.replace("/enterprise_ai", "/enterprise_ai_test")
+from sqlalchemy.engine import make_url
+from tempfile import TemporaryDirectory
+
+url = make_url(settings.DATABASE_URL)
+if url.get_backend_name() == "sqlite":
+    test_dir = TemporaryDirectory()
+    TEST_DB_URL = url.set(database=f"{test_dir.name}/suite.db")
+elif url.database in {"enterprise_ai", "enterprise_ai_test"}:
+    TEST_DB_URL = url.set(database="enterprise_ai_test")
+else:
+    raise RuntimeError("Refusing to reset an unknown database")
 
 test_engine = create_async_engine(
     TEST_DB_URL,
@@ -160,7 +170,8 @@ llm_module._llm_provider_instance = TestLLMProvider()
 @pytest.fixture(scope="session", autouse=True)
 async def setup_db():
     async with test_engine.begin() as conn:
-        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
+        if conn.dialect.name == "postgresql":
+            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield

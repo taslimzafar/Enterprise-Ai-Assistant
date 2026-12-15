@@ -28,3 +28,5 @@ frontend/.env.local
 /storage/
 /backend/storage/
 .pytest_cache/
+.*-local.log
+/backend/workspace.db-*

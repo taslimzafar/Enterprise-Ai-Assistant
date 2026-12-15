@@ -30,3 +30,11 @@ async_session_maker = async_sessionmaker(
 # Declarative base for models
 class Base(DeclarativeBase):
     pass
+
+if engine.dialect.name == "sqlite":
+    from sqlalchemy import event
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def enable_constraints(connection, _):
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA busy_timeout=10000")

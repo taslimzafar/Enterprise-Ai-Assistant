@@ -7,6 +7,21 @@ from sqlalchemy.sql import func
 from app.db.database import Base
 
 
+from sqlalchemy.types import TypeDecorator
+from datetime import timezone
+
+
+class UTCDateTime(TypeDecorator):
+    """Restore UTC for SQLite, which discards the offset on round trips."""
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+
 class ApprovalStatus(str, enum.Enum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
@@ -54,7 +69,7 @@ class Approval(Base):
     )
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
-    expires_at = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(UTCDateTime(), nullable=True)
     approved_by_user_id = Column(
         String,
         ForeignKey("users.id", ondelete="SET NULL"),

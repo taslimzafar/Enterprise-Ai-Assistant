@@ -12,7 +12,7 @@ interface AuthContextType {
   login: (token: string) => Promise<void>;
   logout: () => void;
   setActiveOrganization: (org: Organization) => void;
-  fetchData: () => Promise<void>;
+  fetchData: () => Promise<boolean | undefined>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -20,8 +20,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [activeOrganization, setActiveOrganization] = useState<Organization | null>(null);
+  const [activeOrganization, setCurrent] = useState<Organization | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const setActiveOrganization = (org: Organization) => {
+    localStorage.setItem('current_org_id', org.id);
+    setCurrent(org);
+  };
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -41,14 +46,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(userRes.data);
       setOrganizations(orgsRes.data);
       
-      // Auto-select first org if none selected
-      if (orgsRes.data.length > 0 && !activeOrganization) {
-        setActiveOrganization(orgsRes.data[0]);
-      }
+      const currentId = localStorage.getItem('current_org_id');
+      const selected = orgsRes.data.find(org => org.id === currentId) ?? orgsRes.data[0];
+      if (selected) setActiveOrganization(selected);
+      else setCurrent(null);
+      return true;
     } catch (error) {
       console.error('Error fetching auth data:', error);
       setUser(null);
       setOrganizations([]);
+      setCurrent(null);
     } finally {
       setIsLoading(false);
     }
@@ -60,14 +67,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (token: string) => {
     localStorage.setItem('token', token);
-    await fetchData();
+    if (!(await fetchData())) {
+      localStorage.removeItem('token');
+      throw new Error('Unable to load the workspace');
+    }
   };
 
   const logout = () => {
     localStorage.removeItem('token');
     setUser(null);
     setOrganizations([]);
-    setActiveOrganization(null);
+    localStorage.removeItem('current_org_id');
+    setCurrent(null);
     if (typeof window !== 'undefined') {
       window.location.href = '/login';
     }

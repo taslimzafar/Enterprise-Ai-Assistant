@@ -30,9 +30,9 @@ import { useAuth } from '@/context/AuthContext';
 import { Organization, Conversation, Message, RAGSource } from '@/types';
 
 export default function AssistantChatPage() {
-  const { user } = useAuth();
-  const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [selectedOrgId, setSelectedOrgId] = useState<string>('');
+  const { user, organizations, activeOrganization, setActiveOrganization } = useAuth();
+  const selectedOrgId = activeOrganization?.id ?? '';
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -48,6 +48,7 @@ export default function AssistantChatPage() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [agentStatus, setAgentStatus] = useState<string | null>(null);
 
+  const justCreated = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -61,62 +62,50 @@ export default function AssistantChatPage() {
     scrollToBottom();
   }, [messages, isStreaming]);
 
-  // Load organizations on initial mount
-  useEffect(() => {
-    fetchOrganizations();
-  }, []);
-
   // Fetch conversations when selected organization changes
   useEffect(() => {
+    const controller = new AbortController();
+    setConversations([]);
+    setLoadingMessages(false);
+    setInput("");
+    setMessages([]);
+    setActiveConversationId(null);
     if (selectedOrgId) {
-      fetchConversations(selectedOrgId);
-    } else {
-      setConversations([]);
-      setMessages([]);
-      setActiveConversationId(null);
+      fetchConversations(selectedOrgId, controller.signal);
+      return () => {
+        controller.abort();
+        abortControllerRef.current?.abort();
+      };
     }
   }, [selectedOrgId]);
 
   // Fetch messages when active conversation changes
   useEffect(() => {
+    if (activeConversationId && justCreated.current === activeConversationId) {
+      justCreated.current = null;
+      return;
+    }
     if (activeConversationId && selectedOrgId) {
-      fetchMessages(activeConversationId, selectedOrgId);
+      const controller = new AbortController();
+      fetchMessages(activeConversationId, selectedOrgId, controller.signal);
+      return () => controller.abort();
     } else {
       setMessages([]);
     }
   }, [activeConversationId]);
 
-  const fetchOrganizations = async () => {
-    try {
-      const res = await api.get('/organizations/');
-      setOrganizations(res.data);
-      if (res.data.length > 0) {
-        const storedOrgId = localStorage.getItem('current_org_id');
-        if (storedOrgId && res.data.some((o: Organization) => o.id === storedOrgId)) {
-          setSelectedOrgId(storedOrgId);
-        } else {
-          setSelectedOrgId(res.data[0].id);
-          localStorage.setItem('current_org_id', res.data[0].id);
-        }
-      }
-    } catch (err: any) {
-      console.error('Failed to load organizations', err);
-      setError('Could not load organizations. Please refresh.');
-    }
-  };
-
   const handleOrgChange = (orgId: string) => {
-    setSelectedOrgId(orgId);
-    localStorage.setItem('current_org_id', orgId);
+    const org = organizations.find(item => item.id === orgId);
+    if (org) setActiveOrganization(org);
     setActiveConversationId(null);
     setMessages([]);
     setError(null);
   };
 
-  const fetchConversations = async (orgId: string) => {
+  const fetchConversations = async (orgId: string, signal?: AbortSignal) => {
     setLoadingConversations(true);
     try {
-      const res = await api.get(`/conversations?org_id=${orgId}`);
+      const res = await api.get(`/conversations?org_id=${orgId}`, { signal });
       setConversations(res.data);
       if (res.data.length > 0) {
         setActiveConversationId(res.data[0].id);
@@ -124,19 +113,21 @@ export default function AssistantChatPage() {
         setActiveConversationId(null);
       }
     } catch (err: any) {
+      if (signal?.aborted) return;
       console.error('Failed to load conversations', err);
       setError(err.response?.data?.detail || 'Could not load conversations.');
     } finally {
-      setLoadingConversations(false);
+      if (!signal?.aborted) setLoadingConversations(false);
     }
   };
 
-  const fetchMessages = async (convId: string, orgId: string) => {
+  const fetchMessages = async (convId: string, orgId: string, signal?: AbortSignal) => {
     setLoadingMessages(true);
     try {
-      const res = await api.get(`/conversations/${convId}/messages?org_id=${orgId}`);
+      const res = await api.get(`/conversations/${convId}/messages?org_id=${orgId}`, { signal });
       setMessages(res.data);
     } catch (err: any) {
+      if (signal?.aborted) return;
       console.error('Failed to load messages', err);
     } finally {
       setLoadingMessages(false);
@@ -152,6 +143,7 @@ export default function AssistantChatPage() {
       const newConv = res.data;
       setConversations((prev) => [newConv, ...prev]);
       setActiveConversationId(newConv.id);
+      setHistoryOpen(false);
       setMessages([]);
       setInput('');
       if (textareaRef.current) textareaRef.current.focus();
@@ -215,7 +207,7 @@ export default function AssistantChatPage() {
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const query = input.trim();
-    if (!query || isStreaming || !selectedOrgId) return;
+    if (!query || isStreaming || loadingConversations || loadingMessages || !selectedOrgId) return;
 
     setError(null);
     setInput('');
@@ -233,7 +225,9 @@ export default function AssistantChatPage() {
         });
         const newConv = newConvRes.data;
         setConversations((prev) => [newConv, ...prev]);
+        justCreated.current = newConv.id;
         setActiveConversationId(newConv.id);
+        setHistoryOpen(false);
         convId = newConv.id;
       } catch (err) {
         console.error('Failed to auto-create conversation', err);
@@ -279,7 +273,7 @@ export default function AssistantChatPage() {
     abortControllerRef.current = abortController;
 
     const token = localStorage.getItem('token');
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
 
     try {
       const response = await fetch(
@@ -540,9 +534,10 @@ export default function AssistantChatPage() {
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
 
   return (
-    <div className="flex h-[calc(100vh-5rem)] overflow-hidden bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
+    <div className="relative flex h-[calc(100dvh-9rem)] min-h-96 overflow-hidden bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
       {/* Left Sidebar: Conversation History */}
-      <div className="w-72 sm:w-80 flex-shrink-0 bg-white border-r border-slate-200 flex flex-col">
+      <div className={  `${historyOpen ? 'flex' : 'hidden'} absolute inset-0 z-10 flex-col bg-white md:static md:flex md:w-64 md:shrink-0 md:border-r md:border-slate-200` }>
+        <button className="p-3 text-sm font-semibold text-indigo-700 md:hidden" onClick={() => setHistoryOpen(false)}>Back to chat</button>
         {/* Sidebar Header */}
         <div className="p-3 border-b border-slate-100 flex flex-col gap-2">
           <button
@@ -584,7 +579,7 @@ export default function AssistantChatPage() {
                 <div
                   key={conv.id}
                   onClick={() => {
-                    if (!isStreaming && !isEditing) setActiveConversationId(conv.id);
+                    if (!isStreaming && !isEditing) { setActiveConversationId(conv.id); setHistoryOpen(false); }
                   }}
                   className={`group relative flex items-center justify-between px-3 py-2.5 rounded-lg text-xs cursor-pointer transition-colors ${
                     isActive
@@ -671,7 +666,7 @@ export default function AssistantChatPage() {
 
       {/* Right Main Chat Area */}
       <div className="flex-1 flex flex-col bg-white overflow-hidden">
-        {/* Chat Top Bar */}
+        <button className="border-b border-slate-200 p-2 text-sm font-semibold text-indigo-700 md:hidden" onClick={() => setHistoryOpen(true)}>Chat history &amp; new chat</button>
         <div className="h-14 border-b border-slate-200 px-4 flex items-center justify-between bg-white flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="h-8 w-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 flex-shrink-0">
@@ -682,7 +677,7 @@ export default function AssistantChatPage() {
                 {activeConversation?.title || 'Knowledge Assistant'}
               </h2>
               <p className="text-[11px] text-slate-500 truncate">
-                Phase 7 Real-Time Streaming RAG
+                {process.env.NEXT_PUBLIC_LOCAL_MODE === '1' ? 'Local document search' : 'Document chat'}
               </p>
             </div>
           </div>
@@ -691,6 +686,7 @@ export default function AssistantChatPage() {
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-slate-400" />
             <select
+              disabled={isStreaming}
               value={selectedOrgId}
               onChange={(e) => handleOrgChange(e.target.value)}
               className="text-xs bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500"
@@ -724,10 +720,10 @@ export default function AssistantChatPage() {
                 <Sparkles className="h-6 w-6" />
               </div>
               <h3 className="text-base font-semibold text-slate-900">
-                Enterprise Knowledge Chat
+                {process.env.NEXT_PUBLIC_LOCAL_MODE === '1' ? 'Search your documents' : 'Ask your workspace'}
               </h3>
               <p className="text-xs text-slate-500 mt-1 mb-6">
-                Ask questions to search your organization&apos;s indexed documents, policies, and pgvector embeddings with verified citations.
+                Upload a file in Documents, then ask a question or try one of these examples.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full text-left">
                 {[
@@ -982,10 +978,10 @@ export default function AssistantChatPage() {
               placeholder={
                 isStreaming
                   ? 'Generating response...'
-                  : 'Ask a question based on your documents (Enter to send, Shift+Enter for new line)...'
+                  : 'Ask about your documents...'
               }
               disabled={isStreaming || !selectedOrgId}
-              className="flex-1 bg-transparent resize-none text-xs text-slate-800 placeholder-slate-400 focus:outline-none max-h-36 py-1.5 px-2"
+              className="flex-1 bg-transparent resize-none text-sm text-slate-800 placeholder-slate-400 focus:outline-none max-h-36 py-1.5 px-2"
             />
 
             <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -1001,7 +997,7 @@ export default function AssistantChatPage() {
               ) : (
                 <button
                   type="submit"
-                  disabled={!input.trim() || !selectedOrgId}
+                  disabled={!input.trim() || !selectedOrgId || loadingMessages || loadingConversations}
                   className="p-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white transition-colors shadow-sm"
                   title="Send message"
                 >
@@ -1012,7 +1008,7 @@ export default function AssistantChatPage() {
           </form>
           <div className="mt-1.5 text-center">
             <span className="text-[10px] text-slate-400">
-              Enterprise AI Assistant uses pgvector hybrid search and strict document grounding.
+              {process.env.NEXT_PUBLIC_LOCAL_MODE === '1' ? 'Local search shows matching passages, not AI-generated answers.' : 'Check important details against the original documents.'}
             </span>
           </div>
         </div>
