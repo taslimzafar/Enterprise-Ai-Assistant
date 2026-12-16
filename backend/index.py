@@ -86,3 +86,36 @@ async def prepare_workspace(request, call_next):
                     await db.run_sync(Base.metadata.create_all)
                 initialized = True
     return await call_next(request)
+
+
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from app.api.dependencies import get_db, get_current_active_user
+from app.db.models.conversation import Conversation
+from app.db.models.membership import Membership
+from app.db.models.message import Message, MessageRole, MessageStatus
+
+
+class DeviceAnswer(BaseModel):
+    answer: str = Field(min_length=1, max_length=4000)
+
+
+@app.post('/api/v1/device-answers/{message_id}')
+async def save_device_answer(message_id: str, org_id: str, payload: DeviceAnswer,
+                             db=Depends(get_db), user=Depends(get_current_active_user)):
+    # Preserve the original sources and distinguish client-generated text.
+    query = (select(Message).join(Conversation, Conversation.id == Message.conversation_id)
+             .join(Membership, Membership.organization_id == Conversation.organization_id)
+             .where(Conversation.user_id == user.id, Conversation.organization_id == org_id,
+                    Membership.user_id == user.id, Message.id == message_id,
+                    Message.role == MessageRole.ASSISTANT, Message.status == MessageStatus.COMPLETED)
+             .with_for_update(of=Message))
+    message = await db.scalar(query)
+    if message is None:
+        raise HTTPException(404, 'Message unavailable')
+    if '[On-device AI]' in message.content:
+        raise HTTPException(409, 'Already saved')
+    message.content += '\n\n[On-device AI]\n' + payload.answer.strip()
+    await db.commit()
+    return {'saved': True}
